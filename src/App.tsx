@@ -70,7 +70,7 @@ const PROJECTS = [
     id: 6,
     title: "Unilever",
     subtitle: "Sustainability Initiative",
-    category: "FMCG Cmapiagn",
+    category: "FMCG Campaign",
     description: "Sustainable FMCG product display and promotion for Unilever brands' Sustainability Initiatives. Merging environmental responsibility with premium retail appeal.",
     image: "https://mir-s3-cdn-cf.behance.net/project_modules/disp_webp/3b382e116623733.60658d204f37c.png",
     link: "https://www.behance.net/gallery/116623733/Sustainability-HBPC-Unilever-Coles-2021",
