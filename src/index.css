@@ -75,3 +75,12 @@
 .project-content-render h2 { @apply text-3xl md:text-5xl; }
 .project-content-render h3 { @apply text-2xl md:text-4xl; }
 .project-content-render h4 { @apply text-xl md:text-3xl; }
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

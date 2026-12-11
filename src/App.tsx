@@ -1,6 +1,5 @@
 import { motion, useScroll, useTransform, AnimatePresence, useSpring } from "motion/react";
 import { 
-  ExternalLink, 
   Mail, 
   Linkedin, 
   Phone, 
@@ -10,11 +9,9 @@ import {
   Target, 
   Users, 
   X,
-  ArrowRight,
-  Loader2,
-  FileText
+  ArrowRight
 } from "lucide-react";
-import { useState, useRef, useEffect, ReactNode } from "react";
+import { useState, useRef, useEffect } from "react";
 
 // --- Helper Components ---
 
@@ -81,203 +78,75 @@ const PROJECTS = [
   }
 ];
 
-const DynamicHelpText = () => {
-  const phrases = [
-    "Create a key visual for my NPD.",
-    "Create an animated brand slate.",
-    "Develop a brand playbook.",
-    "Create a sample box.",
-    "Enhance the quality of my branding.",
-    "Enhance my brand with quality assets.",
-    "Design and curate an experiential pop-up display.",
-    "Create an engaging window display.",
-    "Develop a creative strategy.",
-    "Develop a global launch strategy.",
-    "Craft a unique brand identity.",
-    "Direct a creative project.",
-    "Produce high-impact content.",
-    "Develop a cohesive social media brand playbook.",
-    "Elevate brand presence.",
-    "Revise and refresh visual language."
-  ];
-  const [index, setIndex] = useState(0);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setIndex((prev) => (prev + 1) % phrases.length);
-    }, 4500); // Slower cycle
-    return () => clearInterval(timer);
-  }, []);
-
-  return (
-    <div className="h-24 md:h-40 flex items-center justify-center overflow-hidden">
-      <AnimatePresence mode="wait">
-        <motion.p
-          key={index}
-          initial={{ y: 40, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: -40, opacity: 0 }}
-          transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }} 
-          className="text-3xl md:text-6xl font-handwritten text-brand-accent text-center px-4"
-        >
-          {phrases[index]}
-        </motion.p>
-      </AnimatePresence>
-    </div>
-  );
-};
-
-const TypewriterHeading = () => {
-  const sentence = "So, how can I help?";
-  
-  const container = {
-    hidden: { opacity: 1 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.08,
-        delayChildren: 0.5,
-      },
-    },
-  };
-
-  const child = {
-    visible: {
-      opacity: 1,
-      transition: {
-        duration: 0.01,
-      },
-    },
-    hidden: {
-      opacity: 0,
-    },
-  };
-
-  return (
-    <motion.h2 
-      variants={container}
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, margin: "-100px" }}
-      className="text-5xl md:text-8xl font-display tracking-wider uppercase leading-none"
-    >
-      {sentence.split("").map((char, index) => (
-        <motion.span 
-          key={index} 
-          variants={child}
-          className={index >= 12 ? "text-brand-accent" : ""}
-        >
-          {char}
-        </motion.span>
-      ))}
-    </motion.h2>
-  );
-};
-
 export default function App() {
-  const [activeProject, setActiveProject] = useState<any>(null);
+  const [activeWorkIndex, setActiveWorkIndex] = useState<number>(0);
+  const [dragProgress, setDragProgress] = useState<number | null>(null);
   const [isRatesOpen, setIsRatesOpen] = useState(false);
-  const [projectContent, setProjectContent] = useState<string | null>(null);
-  const [isLoadingContent, setIsLoadingContent] = useState(false);
-  const [isActuallyFetching, setIsActuallyFetching] = useState(false);
   const containerRef = useRef(null);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const workAccordionRef = useRef<HTMLDivElement>(null);
+  const workTabRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const workLinkRefs = useRef<(HTMLAnchorElement | null)[]>([]);
+  const scrollbarTrackRef = useRef<HTMLDivElement>(null);
+  const isDraggingScrollbarRef = useRef(false);
+  const isDraggingAccordionRef = useRef(false);
+  const suppressAccordionClickRef = useRef(false);
+  const accordionDragStartRef = useRef<{
+    startX: number;
+    startY: number;
+    startScrollLeft: number;
+    pointerId: number;
+  } | null>(null);
+  const isProgrammaticScrollRef = useRef(false);
+  const programmaticScrollTimerRef = useRef<number | null>(null);
 
-  const openProject = async (project: any) => {
-    setActiveProject(project);
-    setIsLoadingContent(true);
-    setIsActuallyFetching(true);
-    setProjectContent(null);
+  const scrollToWorkTab = (index: number) => {
+    const container = workAccordionRef.current;
+    if (!container || window.innerWidth >= 1024) return;
+    const isSm = window.innerWidth >= 640;
+    const collapsedW = isSm ? 84 : 68;
+    const gap = 0;
+    const activeW = isSm ? 440 : window.innerWidth * 0.78;
+    const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+    const targetLeft = Math.min(
+      maxScroll,
+      Math.max(0, index * (collapsedW + gap) - (container.clientWidth - activeW) / 2)
+    );
 
-    // Create a promise for the fetch task
-    const fetchTask = (async () => {
-      try {
-        const response = await fetch(`/api/project-content?url=${encodeURIComponent(project.link)}`);
-        const data = await response.json();
-        if (data.content) {
-          let content = data.content;
-          
-          // Specific injection for iiNet project
-          if (project.title.includes("iiNet")) {
-            const firstImgIndex = content.indexOf("/>");
-            if (firstImgIndex !== -1) {
-              const injection = `<p class="text-white/90 leading-relaxed mb-8 text-lg md:text-xl max-w-3xl mx-auto font-bold text-center">Copywriting for radio advertising and audio recording direction:</p>`;
-              content = content.slice(0, firstImgIndex + 2) + "\n" + injection + content.slice(firstImgIndex + 2);
-            }
-          }
-          
-          setProjectContent(content);
-        } else {
-          setProjectContent(`<div class="p-12 text-center text-zinc-500">Could not load project content. <a href="${project.link}" target="_blank" class="text-brand-accent underline">View on Behance</a></div>`);
-        }
-      } catch (error) {
-        console.error("Error fetching project content:", error);
-        setProjectContent(`<div class="p-12 text-center text-red-500">Failed to load content. Please try again later.</div>`);
-      } finally {
-        setIsActuallyFetching(false);
-      }
-    })();
-
-    // Race the fetch task against a 3-second timeout
-    // This ensures the loader is "held" for at most 3 seconds
-    await Promise.race([
-      fetchTask,
-      new Promise(resolve => setTimeout(resolve, 3000))
-    ]);
-
-    setIsLoadingContent(false);
+    isProgrammaticScrollRef.current = true;
+    if (programmaticScrollTimerRef.current) {
+      window.clearTimeout(programmaticScrollTimerRef.current);
+    }
+    container.scrollTo({ left: targetLeft, behavior: "smooth" });
+    programmaticScrollTimerRef.current = window.setTimeout(() => {
+      isProgrammaticScrollRef.current = false;
+    }, 650);
   };
 
-  // Handle scroll-reveal autoplay for audio, video, and iframes
-  useEffect(() => {
-    if (!projectContent || !contentRef.current) return;
-
-    const timer = setTimeout(() => {
-      if (!contentRef.current) return;
-
-      const observer = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              const el = entry.target;
-              
-              if (el instanceof HTMLMediaElement) {
-                // Native Audio/Video
-                el.play().catch(err => console.warn("Autoplay blocked:", el.tagName, err));
-              } else if (el instanceof HTMLIFrameElement) {
-                // Iframe (Vimeo/YouTube)
-                const src = el.src;
-                if (src.includes("vimeo.com")) {
-                  el.contentWindow?.postMessage({ method: "play" }, "*");
-                } else if (src.includes("youtube.com")) {
-                  el.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "playVideo", args: "" }), "*");
-                }
-              }
-              
-              observer.unobserve(el);
-            }
-          });
-        },
-        { threshold: 0.2 } // Trigger earlier for better feel
-      );
-
-      const mediaElements = contentRef.current.querySelectorAll('audio, video, iframe.video-iframe');
-      mediaElements.forEach(el => observer.observe(el));
-
-      return () => observer.disconnect();
-    }, 800); // Slightly longer delay to ensure iframes are ready
-
-    return () => clearTimeout(timer);
-  }, [projectContent]);
-
-  const closeProject = () => {
-    setActiveProject(null);
-    setProjectContent(null);
+  const handleSelectWorkTab = (index: number) => {
+    setActiveWorkIndex(index);
+    scrollToWorkTab(index);
   };
 
-  // Prevent scroll when lightbox is open
+  const updateWorkFromScrollbarClientX = (clientX: number) => {
+    const track = scrollbarTrackRef.current;
+    if (!track) return 0;
+    const rect = track.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    setDragProgress(ratio);
+    const nextIndex = Math.round(ratio * (PROJECTS.length - 1));
+    setActiveWorkIndex(nextIndex);
+
+    const container = workAccordionRef.current;
+    if (container && window.innerWidth < 1024) {
+      const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+      container.scrollLeft = ratio * maxScroll;
+    }
+    return nextIndex;
+  };
+
+  // Prevent scroll when rates lightbox is open
   useEffect(() => {
-    if (activeProject || isRatesOpen) {
+    if (isRatesOpen) {
       document.body.style.overflow = "hidden";
     } else {
       document.body.style.overflow = "unset";
@@ -285,7 +154,7 @@ export default function App() {
     return () => {
       document.body.style.overflow = "unset";
     };
-  }, [activeProject, isRatesOpen]);
+  }, [isRatesOpen]);
   
   return (
     <div ref={containerRef} className="relative min-h-screen font-sans bg-[#fdfcfb] overflow-x-hidden">
@@ -367,43 +236,44 @@ export default function App() {
       {/* Hero Section */}
       <section className="min-h-screen flex flex-col justify-center px-6 md:px-12 lg:px-24 py-32 relative">
         <div className="max-w-6xl">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="text-sm font-bold uppercase tracking-[0.3em] text-zinc-400 mb-8"
-          >
-            Michael Refalo | Creative Manager
-          </motion.div>
-          
-          <div className="overflow-hidden mb-2 md:mb-4">
+          <div className="overflow-hidden">
             <motion.h1 
               initial={{ y: "100%" }}
               animate={{ y: 0 }}
               transition={{ duration: 1.8, ease: [0.22, 1, 0.36, 1] }}
-              className="text-[clamp(2.5rem,10vw,12rem)] font-display leading-[0.9] tracking-wider uppercase"
+              className="text-[clamp(4.125rem,17vw,6.5rem)] md:text-[clamp(2.75rem,10.8vw,13rem)] font-display leading-[0.84] tracking-wider uppercase"
             >
-              Bridging strategy
+              Michael
             </motion.h1>
           </div>
           <div className="relative">
-            <div className="overflow-hidden mb-4 md:mb-6">
+            <div className="overflow-hidden mb-3 md:mb-4">
               <motion.h1 
                 initial={{ y: "100%" }}
                 animate={{ y: 0 }}
                 transition={{ duration: 1.8, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                className="text-[clamp(2.5rem,10vw,12rem)] font-display leading-[0.9] tracking-wider uppercase"
+                className="text-[clamp(4.125rem,17vw,6.5rem)] md:text-[clamp(2.75rem,10.8vw,13rem)] font-display leading-[0.84] tracking-wider uppercase text-brand-accent"
               >
-                <span className="text-brand-accent font-bold">& </span> execution
+                Refalo
               </motion.h1>
             </div>
           </div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.5, duration: 1.2 }}
+            className="text-sm font-bold uppercase tracking-[0.3em] text-zinc-400 mt-4"
+          >
+            SENIOR GRAPHIC DESIGNER, MANAGER &amp; LEADER
+          </motion.div>
  
           <motion.div
             initial={{ opacity: 0, y: 40 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ delay: 1.4, duration: 1.5 }}
-            className="flex flex-wrap gap-8 mb-16 mt-16 md:mt-24"
+            className="flex flex-wrap gap-8 mb-16 mt-12 md:mt-20"
           >
             {[
               { icon: <Zap size={18} />, title: "Creative Direction" },
@@ -450,7 +320,7 @@ export default function App() {
                   className="w-full h-full object-cover"
                 />
               </div>
-              <h2 className="text-5xl md:text-9xl font-display tracking-wider uppercase leading-[0.8]">Meet <br /> Michael <br /> Refalo.</h2>
+              <h2 className="text-5xl md:text-9xl font-display tracking-wider uppercase leading-[0.8]">Meet <br /> Michael</h2>
             </motion.div>
             <motion.div 
               initial={{ opacity: 0, y: 40 }}
@@ -489,56 +359,367 @@ export default function App() {
         </div>
       </section>
  
-      {/* Work Section - Tiled Gallery Style */}
-      <section id="work" className="py-32 px-6 md:px-12 lg:px-24 relative min-h-screen">
-        <div className="mb-16 flex flex-col md:flex-row md:items-end justify-between gap-8">
+      {/* Work Section - Expanding Accordion Tab Gallery */}
+      <section id="work" className="py-32 px-6 md:px-12 lg:px-24 relative min-h-screen flex flex-col justify-center">
+        <div className="mb-12">
           <h2 className="text-5xl md:text-7xl font-display uppercase tracking-widest leading-none">
             Selected <span className="text-brand-accent">Work</span>
           </h2>
-          <p className="text-zinc-500 font-bold uppercase tracking-widest text-xs max-w-xs md:text-right">
-            A selection of Michael's favourite works:
-          </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-          {PROJECTS.map((project, i) => (
-            <motion.div
-              key={project.id}
-              initial={{ opacity: 0, y: 50 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-100px" }}
-              transition={{ delay: i * 0.2, duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
-              className="group relative overflow-hidden bg-zinc-100 aspect-square cursor-pointer"
-              onClick={() => openProject(project)}
-            >
-              <div className="block w-full h-full">
-                <motion.img
+        {/* Horizontal Accordion Gallery */}
+        <motion.div
+          ref={workAccordionRef}
+          initial={{ opacity: 0, x: -40 }}
+          whileInView={{ opacity: 1, x: 0 }}
+          viewport={{ once: true, margin: "-80px" }}
+          transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
+          onPointerDown={(e) => {
+            if (window.innerWidth >= 1024) return;
+            const container = workAccordionRef.current;
+            if (!container) return;
+            isDraggingAccordionRef.current = false;
+            suppressAccordionClickRef.current = false;
+            accordionDragStartRef.current = {
+              startX: e.clientX,
+              startY: e.clientY,
+              startScrollLeft: container.scrollLeft,
+              pointerId: e.pointerId,
+            };
+          }}
+          onPointerMove={(e) => {
+            const drag = accordionDragStartRef.current;
+            const container = workAccordionRef.current;
+            if (!drag || !container || window.innerWidth >= 1024) return;
+
+            const dx = e.clientX - drag.startX;
+            const dy = e.clientY - drag.startY;
+
+            if (!isDraggingAccordionRef.current) {
+              if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+                accordionDragStartRef.current = null;
+                return;
+              }
+              if (Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy)) {
+                isDraggingAccordionRef.current = true;
+                suppressAccordionClickRef.current = true;
+                try {
+                  container.setPointerCapture(drag.pointerId);
+                } catch {
+                  // Ignore if pointer capture is unavailable
+                }
+              } else {
+                return;
+              }
+            }
+
+            const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+            const nextScrollLeft = Math.min(
+              maxScroll,
+              Math.max(0, drag.startScrollLeft - dx * 1.2)
+            );
+            container.scrollLeft = nextScrollLeft;
+
+            if (maxScroll > 0) {
+              const ratio = Math.min(1, Math.max(0, nextScrollLeft / maxScroll));
+              setDragProgress(ratio);
+              const nextIndex = Math.round(ratio * (PROJECTS.length - 1));
+              setActiveWorkIndex(nextIndex);
+            }
+          }}
+          onPointerUp={() => {
+            const container = workAccordionRef.current;
+            const wasDragging = isDraggingAccordionRef.current;
+            const pointerId = accordionDragStartRef.current?.pointerId;
+
+            accordionDragStartRef.current = null;
+            isDraggingAccordionRef.current = false;
+
+            if (wasDragging && container) {
+              if (pointerId !== undefined) {
+                try {
+                  if (container.hasPointerCapture(pointerId)) {
+                    container.releasePointerCapture(pointerId);
+                  }
+                } catch {
+                  // Ignore
+                }
+              }
+              const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+              const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, container.scrollLeft / maxScroll)) : 0;
+              const finalIndex = Math.round(ratio * (PROJECTS.length - 1));
+              setDragProgress(null);
+              setActiveWorkIndex(finalIndex);
+              scrollToWorkTab(finalIndex);
+              window.setTimeout(() => {
+                suppressAccordionClickRef.current = false;
+              }, 80);
+            }
+          }}
+          onPointerCancel={() => {
+            accordionDragStartRef.current = null;
+            isDraggingAccordionRef.current = false;
+            setDragProgress(null);
+            suppressAccordionClickRef.current = false;
+          }}
+          onScroll={() => {
+            if (
+              isDraggingScrollbarRef.current ||
+              isDraggingAccordionRef.current ||
+              isProgrammaticScrollRef.current ||
+              window.innerWidth >= 1024
+            ) {
+              return;
+            }
+            const container = workAccordionRef.current;
+            if (!container) return;
+            const maxScroll = container.scrollWidth - container.clientWidth;
+            if (maxScroll <= 0) return;
+            const ratio = Math.min(1, Math.max(0, container.scrollLeft / maxScroll));
+            const nextIndex = Math.round(ratio * (PROJECTS.length - 1));
+            if (nextIndex !== activeWorkIndex) {
+              setActiveWorkIndex(nextIndex);
+            }
+          }}
+          className="flex flex-row gap-0 h-[460px] md:h-[560px] lg:h-[620px] w-full overflow-x-auto lg:overflow-hidden no-scrollbar pb-2 lg:pb-0 touch-pan-y lg:touch-auto"
+        >
+          {PROJECTS.map((project, i) => {
+            const isActive = activeWorkIndex === i;
+            return (
+              <div
+                key={project.id}
+                ref={(el) => {
+                  workTabRefs.current[i] = el;
+                }}
+                role="button"
+                tabIndex={0}
+                aria-expanded={isActive}
+                onMouseEnter={() => {
+                  if (window.innerWidth >= 1024 && window.matchMedia("(hover: hover)").matches) {
+                    setActiveWorkIndex(i);
+                  }
+                }}
+                onFocus={() => setActiveWorkIndex(i)}
+                onClick={() => {
+                  if (suppressAccordionClickRef.current) return;
+                  if (!isActive) {
+                    handleSelectWorkTab(i);
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    if (!isActive) {
+                      handleSelectWorkTab(i);
+                    } else {
+                      workLinkRefs.current[i]?.click();
+                    }
+                  } else if (e.key === "ArrowRight") {
+                    e.preventDefault();
+                    const next = (i + 1) % PROJECTS.length;
+                    handleSelectWorkTab(next);
+                    workTabRefs.current[next]?.focus();
+                  } else if (e.key === "ArrowLeft") {
+                    e.preventDefault();
+                    const prev = (i - 1 + PROJECTS.length) % PROJECTS.length;
+                    handleSelectWorkTab(prev);
+                    workTabRefs.current[prev]?.focus();
+                  }
+                }}
+                className={`group relative overflow-hidden rounded-none border-r border-white/15 last:border-r-0 bg-zinc-900 cursor-pointer select-none transition-[flex-grow,flex-basis,min-width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent ${
+                  isActive
+                    ? "flex-[5] min-w-[78vw] sm:min-w-[440px] lg:min-w-0"
+                    : "flex-[0.85] min-w-[68px] sm:min-w-[84px] lg:min-w-0"
+                }`}
+              >
+                {/* Project Image */}
+                <img
                   src={project.image}
-                  alt={`${project.title} - ${project.category} porfolio work by Michael Refalo`}
+                  alt={`${project.title} - ${project.category} portfolio work by Michael Refalo`}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                  draggable={false}
+                  className={`absolute inset-0 w-full h-full object-cover transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    isActive
+                      ? "brightness-90 saturate-100"
+                      : "brightness-50 saturate-50 lg:group-hover:brightness-75"
+                  }`}
                 />
-                
-                {/* Static Overlay */}
-                <div className="absolute inset-0 bg-black/40 flex flex-col justify-end p-6 md:p-10">
-                  <div className="space-y-3">
-                    <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-accent">
-                      {project.category}
-                    </span>
-                    <h3 className="text-2xl md:text-3xl font-display text-white uppercase tracking-wider leading-none">
+
+                {/* Contrast Scrim */}
+                <div
+                  className={`absolute inset-0 transition-opacity duration-500 ${
+                    isActive
+                      ? "bg-gradient-to-t from-black/95 via-black/45 to-black/20"
+                      : "bg-gradient-to-t from-black/90 via-black/40 to-black/30"
+                  }`}
+                />
+
+                {/* Top Category Strip */}
+                <div className="absolute top-0 left-0 right-0 p-6 md:p-10 flex items-center justify-start z-10">
+                  <span
+                    className={`text-[10px] md:text-xs font-bold uppercase tracking-[0.2em] text-brand-accent whitespace-nowrap transition-all duration-500 ${
+                      isActive ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-2 pointer-events-none"
+                    }`}
+                  >
+                    {project.category}
+                  </span>
+                </div>
+
+                {/* Collapsed Vertical Title Spine */}
+                <div
+                  className={`absolute inset-x-0 bottom-6 flex justify-center items-end z-10 pointer-events-none transition-all duration-300 ${
+                    isActive ? "opacity-0 translate-y-4" : "opacity-100 translate-y-0"
+                  }`}
+                >
+                  <span className="[writing-mode:vertical-rl] rotate-180 font-display text-2xl md:text-3xl tracking-wider uppercase text-white/90 whitespace-nowrap">
+                    {project.title}
+                  </span>
+                </div>
+
+                {/* Expanded Project Details */}
+                <div
+                  className={`absolute inset-x-0 bottom-0 p-6 md:p-10 z-10 transition-all duration-500 ${
+                    isActive
+                      ? "opacity-100 translate-y-0 delay-100"
+                      : "opacity-0 translate-y-6 pointer-events-none"
+                  }`}
+                >
+                  <div className="max-w-xl space-y-3">
+                    <p className="text-[11px] md:text-xs font-bold uppercase tracking-[0.2em] text-white/75">
+                      {project.subtitle}
+                    </p>
+                    <h3 className="text-3xl md:text-5xl lg:text-6xl font-display text-white uppercase tracking-wider leading-[0.92]">
                       {project.title}
                     </h3>
-                    <p className="text-white/80 text-xs font-medium max-w-md line-clamp-2">
+                    <p className="text-white/85 text-xs md:text-sm leading-relaxed line-clamp-3">
                       {project.description}
                     </p>
-                    <div className="flex items-center gap-2 text-white text-[10px] font-bold uppercase tracking-widest pt-2">
-                      View Project <ArrowUpRight size={12} />
+
+                    <div className="hidden sm:flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-white/60 font-medium pt-1">
+                      {project.tools.map((tool, tIdx) => (
+                        <span key={tool} className="inline-flex items-center gap-2">
+                          <span>{tool}</span>
+                          {tIdx < project.tools.length - 1 && (
+                            <span aria-hidden="true" className="text-brand-accent">·</span>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div className="pt-3">
+                      <a
+                        ref={(el) => {
+                          workLinkRefs.current[i] = el;
+                        }}
+                        href={project.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (suppressAccordionClickRef.current) {
+                            e.preventDefault();
+                          }
+                        }}
+                        className="inline-flex items-center gap-2.5 px-5 py-2.5 bg-white text-zinc-900 rounded-none font-bold text-[10px] md:text-xs uppercase tracking-[0.2em] hover:bg-brand-accent hover:text-white transition-colors duration-200 whitespace-nowrap"
+                      >
+                        View Project <ArrowUpRight size={14} />
+                      </a>
                     </div>
                   </div>
                 </div>
               </div>
-            </motion.div>
-          ))}
+            );
+          })}
+        </motion.div>
+
+        {/* Mobile Touch Circle Scroll Bar */}
+        <div className="lg:hidden mt-5 px-2">
+          <div
+            ref={scrollbarTrackRef}
+            role="slider"
+            tabIndex={0}
+            aria-label="Scroll through selected projects"
+            aria-valuemin={1}
+            aria-valuemax={PROJECTS.length}
+            aria-valuenow={activeWorkIndex + 1}
+            onPointerDown={(e) => {
+              isDraggingScrollbarRef.current = true;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              updateWorkFromScrollbarClientX(e.clientX);
+            }}
+            onPointerMove={(e) => {
+              if (!isDraggingScrollbarRef.current) return;
+              updateWorkFromScrollbarClientX(e.clientX);
+            }}
+            onPointerUp={(e) => {
+              if (!isDraggingScrollbarRef.current) return;
+              isDraggingScrollbarRef.current = false;
+              const finalIndex = updateWorkFromScrollbarClientX(e.clientX);
+              setDragProgress(null);
+              scrollToWorkTab(finalIndex);
+            }}
+            onPointerCancel={() => {
+              isDraggingScrollbarRef.current = false;
+              setDragProgress(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowRight") {
+                e.preventDefault();
+                handleSelectWorkTab((activeWorkIndex + 1) % PROJECTS.length);
+              } else if (e.key === "ArrowLeft") {
+                e.preventDefault();
+                handleSelectWorkTab((activeWorkIndex - 1 + PROJECTS.length) % PROJECTS.length);
+              }
+            }}
+            className="relative h-11 w-full flex items-center cursor-pointer touch-none select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent rounded-full"
+          >
+            {/* Track */}
+            <div className="relative w-full h-[3px] bg-zinc-200 rounded-full">
+              {/* Active Fill */}
+              <div
+                className={`absolute left-0 top-0 h-full bg-brand-accent/40 rounded-full ${
+                  dragProgress === null ? "transition-all duration-300 ease-out" : ""
+                }`}
+                style={{
+                  width: `${
+                    (dragProgress !== null
+                      ? dragProgress
+                      : activeWorkIndex / (PROJECTS.length - 1)) * 100
+                  }%`,
+                }}
+              />
+
+              {/* Station Markers */}
+              {PROJECTS.map((project, i) => {
+                const pct = (i / (PROJECTS.length - 1)) * 100;
+                const isVisitedOrActive = i <= activeWorkIndex;
+                return (
+                  <span
+                    key={project.id}
+                    aria-hidden="true"
+                    style={{ left: `${pct}%` }}
+                    className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full transition-colors duration-200 ${
+                      isVisitedOrActive ? "bg-brand-accent/50" : "bg-zinc-300"
+                    }`}
+                  />
+                );
+              })}
+
+              {/* Circle Thumb */}
+              <div
+                style={{
+                  left: `${
+                    (dragProgress !== null
+                      ? dragProgress
+                      : activeWorkIndex / (PROJECTS.length - 1)) * 100
+                  }%`,
+                }}
+                className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-brand-accent border-[3px] border-white shadow-[0_2px_10px_rgba(0,177,55,0.4)] ${
+                  dragProgress === null ? "transition-all duration-300 ease-out" : "scale-110"
+                }`}
+              />
+            </div>
+          </div>
         </div>
 
         {/* Portfolio Buttons */}
@@ -564,13 +745,18 @@ export default function App() {
         </div>
       </section>
 
-      {/* Help & Contact Section */}
-      <section id="contact" className="py-32 px-6 md:px-12 lg:px-24 bg-white border-y border-zinc-100 relative min-h-screen flex items-center justify-center">
+      {/* Contact Section */}
+      <section id="contact" className="py-32 px-6 md:px-12 lg:px-24 bg-white border-y border-zinc-100 relative">
         <div className="max-w-4xl mx-auto text-center space-y-16">
-          <div className="space-y-8">
-            <TypewriterHeading />
-            <DynamicHelpText />
-          </div>
+          <motion.h2
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-100px" }}
+            transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
+            className="text-5xl md:text-8xl font-display tracking-wider uppercase leading-none"
+          >
+            Contact <span className="text-brand-accent">Michael</span>
+          </motion.h2>
           
           <div className="flex flex-row flex-wrap justify-center items-center gap-8 md:gap-24">
             <a href="mailto:m2.refalo.mr@gmail.com" className="group flex flex-col items-center gap-4 transition-transform hover:scale-105">
@@ -597,7 +783,7 @@ export default function App() {
 
       {/* Footer */}
       <footer className="py-12 px-6 md:px-12 border-t border-zinc-100 flex flex-col md:flex-row items-center justify-between gap-8 text-zinc-400 text-xs font-bold uppercase tracking-[0.2em]">
-        <p>© 2026 <span className="text-brand-accent">Michael Refalo</span></p>
+        <p>© 2027 <span className="text-brand-accent">Michael Refalo</span></p>
         <div className="flex items-center gap-8">
           <a href="https://www.behance.net/michaelrefalo1" target="_blank" className="hover:text-brand-accent transition-colors">Behance</a>
           <a href="https://www.linkedin.com/in/michael-refalo" target="_blank" className="hover:text-brand-accent transition-colors">LinkedIn</a>
@@ -688,123 +874,6 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* Project Lightbox */}
-      <AnimatePresence>
-        {activeProject && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-12 bg-black/90 backdrop-blur-2xl"
-          >
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0, y: 20 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.9, opacity: 0, y: 20 }}
-              className="relative w-full max-w-6xl max-h-full bg-zinc-950 rounded-2xl overflow-hidden flex flex-col border border-zinc-800"
-            >
-              {/* Lightbox Header */}
-              <div className="flex items-center justify-between px-8 py-6 border-b border-zinc-800 bg-zinc-950 sticky top-0 z-10">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-accent">{activeProject.category}</span>
-                  <h2 className="text-2xl md:text-4xl font-display uppercase tracking-wider text-white">{activeProject.title}</h2>
-                </div>
-                <button 
-                  onClick={closeProject}
-                  className="p-2 hover:bg-zinc-800 rounded-full transition-colors text-zinc-500 hover:text-white"
-                >
-                  <X size={24} />
-                </button>
-              </div>
-
-              {/* Lightbox Content */}
-              <div 
-                ref={contentRef}
-                className="flex-1 overflow-y-auto p-8 md:p-12 bg-black relative min-h-[400px]"
-              >
-                <AnimatePresence mode="wait">
-                  {isLoadingContent ? (
-                    <motion.div 
-                      key="loader"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm gap-6"
-                    >
-                      <div className="relative">
-                        <Loader2 className="animate-spin text-brand-accent" size={64} />
-                        <motion.div 
-                          animate={{ scale: [1, 1.2, 1], opacity: [0.3, 0.6, 0.3] }}
-                          transition={{ duration: 2, repeat: Infinity }}
-                          className="absolute inset-0 bg-brand-accent/20 blur-xl rounded-full"
-                        />
-                      </div>
-                      <div className="text-center space-y-2">
-                        <p className="text-white font-display text-2xl uppercase tracking-[0.2em]">Loading Project</p>
-                        <p className="text-zinc-500 font-bold uppercase tracking-widest text-[10px]">Curating creative assets...</p>
-                      </div>
-                    </motion.div>
-                  ) : null}
-                </AnimatePresence>
-
-                <div className="max-w-4xl mx-auto">
-                  {projectContent ? (
-                    <div 
-                      className="project-content-render space-y-8"
-                      dangerouslySetInnerHTML={{ __html: projectContent }} 
-                    />
-                  ) : isActuallyFetching ? (
-                    <div className="flex flex-col items-center justify-center py-32 gap-4">
-                      <Loader2 className="animate-spin text-brand-accent/50" size={32} />
-                      <p className="text-zinc-500 font-bold uppercase tracking-widest text-[10px]">Still fetching assets...</p>
-                    </div>
-                  ) : !isLoadingContent && (
-                    <div className="text-center py-20 space-y-6">
-                      <p className="text-zinc-400 font-bold uppercase tracking-widest text-xs">No creative content could be extracted.</p>
-                      <div className="flex flex-col items-center gap-4">
-                        <button 
-                          onClick={() => activeProject && openProject(activeProject)}
-                          className="px-6 py-2 border border-zinc-800 text-white text-[10px] font-bold uppercase tracking-widest hover:bg-zinc-900 transition-colors rounded-full"
-                        >
-                          Retry Loading
-                        </button>
-                        <p className="text-zinc-600 text-[10px] font-bold uppercase tracking-widest">
-                          Or <a href={activeProject?.link} target="_blank" className="text-brand-accent hover:underline">view directly on Behance</a>
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                  
-                  <div className="mt-12 pt-12 border-t border-zinc-800 flex flex-col md:flex-row items-center justify-between gap-8">
-                    <div className="space-y-4">
-                      <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-zinc-400">Tools Used</h3>
-                      <div className="flex flex-wrap gap-2">
-                        {activeProject.tools.map((tool: string, index: number) => (
-                          <span key={index} className="px-3 py-1 bg-zinc-900 border border-zinc-800 text-[10px] font-bold uppercase tracking-widest text-zinc-200 rounded-full">
-                            {tool}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="flex flex-col items-center md:items-end gap-4">
-                      <a 
-                        href={activeProject.link} 
-                        target="_blank" 
-                        className="flex items-center gap-3 px-6 py-3 bg-brand-accent text-white text-xs font-bold uppercase tracking-widest rounded-full hover:bg-brand-accent/90 transition-colors"
-                      >
-                        View on Behance <ExternalLink size={14} />
-                      </a>
-                      <p className="text-zinc-400 text-[10px] font-bold uppercase tracking-widest text-center md:text-right">
-                        If you are having trouble loading this project, please <a href={activeProject.link} target="_blank" className="text-brand-accent hover:underline">click here</a> to view it on Behance.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }
